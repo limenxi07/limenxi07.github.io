@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // A fixed date, so the tests do not change as entries start and end.
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-24T12:00:00')));
@@ -120,4 +120,112 @@ test('opening entries keeps every node beside its title and the lines unbroken',
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
+});
+
+test.describe('branch filters', () => {
+  const titles = (page: Page) => page.getByRole('heading', { level: 2 });
+
+  test('a filter shows one branch, redraws the graph and keeps the main line', async ({ page }) => {
+    await page.goto('/timeline/');
+    const filters = page.getByRole('group', { name: 'Show' }).getByRole('button');
+    await expect(filters).toHaveText(['All', 'Work', 'Projects', 'Education', 'Community']);
+    await expect(page.getByRole('button', { name: 'All', pressed: true })).toBeVisible();
+
+    for (const [name, count] of [['Work', 4], ['Projects', 6], ['Education', 3], ['Community', 7]] as const) {
+      await page.getByRole('button', { name }).click();
+      await expect(titles(page)).toHaveCount(count);
+      await expect(page.getByRole('button', { pressed: true })).toHaveText(name);
+      await expect(page.getByRole('listitem').filter({ hasText: `${name} · ` })).toHaveCount(count);
+      const graph = await page.locator('li > svg').evaluateAll((slices) =>
+        slices.map((slice) => {
+          const [mainLine, ...lanes] = slice.querySelectorAll('line, circle');
+          return {
+            mainLineIsWhole: mainLine.getBoundingClientRect().height === slice.getBoundingClientRect().height,
+            colours: lanes.map((mark) => getComputedStyle(mark)[mark.tagName === 'circle' ? 'fill' : 'stroke']),
+          };
+        }),
+      );
+      expect(graph.map((slice) => slice.mainLineIsWhole)).toEqual(Array(count + 1).fill(true));
+      expect(new Set(graph.flatMap((slice) => slice.colours)).size).toBe(1);
+    }
+
+    await page.getByRole('button', { name: 'All' }).click();
+    await expect(titles(page)).toHaveCount(20);
+  });
+
+  test('the filter is kept in the address, and opening that address shows the same view', async ({ page }) => {
+    await page.goto('/timeline/');
+    await page.getByRole('button', { name: 'Projects' }).click();
+    await expect(page).toHaveURL('/timeline/?branch=projects');
+    await page.reload();
+    await expect(titles(page)).toHaveCount(6);
+    await expect(page.getByRole('button', { pressed: true })).toHaveText('Projects');
+
+    await page.getByRole('button', { name: 'All' }).click();
+    await expect(page).toHaveURL('/timeline/');
+
+    await page.goto('/timeline/?branch=nonsense');
+    await expect(titles(page)).toHaveCount(20);
+  });
+
+  test('an entry address opens its entry when the filter would hide it', async ({ page }) => {
+    await page.goto('/timeline/?branch=work#purrsuit');
+    await expect(page.getByText('A multiplayer study web app')).toBeInViewport();
+    await expect(page.getByRole('button', { pressed: true })).toHaveText('All');
+
+    // Following an address while already on the page, first to a hidden entry, then back.
+    await page.goto('/timeline/?branch=work');
+    await expect(titles(page)).toHaveCount(4);
+    await page.evaluate(() => (location.hash = 'purrsuit'));
+    await expect(page.getByText('A multiplayer study web app')).toBeInViewport();
+    await page.goBack();
+    await expect(titles(page)).toHaveCount(4);
+  });
+
+  test('an entry address keeps the filter when the entry is part of it', async ({ page }) => {
+    await page.goto('/timeline/?branch=projects#purrsuit');
+    await expect(page.getByText('A multiplayer study web app')).toBeInViewport();
+    await expect(titles(page)).toHaveCount(6);
+  });
+
+  test('choosing a filter forgets the entry address, so reloading keeps the filter', async ({ page }) => {
+    await page.goto('/timeline/#purrsuit');
+    await page.getByRole('button', { name: 'Work' }).click();
+    await page.reload();
+    await expect(titles(page)).toHaveCount(4);
+  });
+
+  test('every filter is big enough to tap', async ({ page }) => {
+    await page.goto('/timeline/');
+    for (const button of await page.getByRole('group', { name: 'Show' }).getByRole('button').all()) {
+      const { width, height } = (await button.boundingBox())!;
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('filters work by keyboard, with visible focus', async ({ page, browserName }) => {
+    await page.goto('/timeline/');
+    // Safari only tabs to buttons with Option held, unless its settings are changed.
+    const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+    await page.keyboard.press(tab);
+    await page.keyboard.press(tab);
+    const work = page.getByRole('button', { name: 'Work' });
+    await expect(work).toBeFocused();
+    expect(await work.evaluate((button) => getComputedStyle(button).outlineStyle)).not.toBe('none');
+    await page.keyboard.press('Enter');
+    await expect(titles(page)).toHaveCount(4);
+    await expect(work).toBeFocused();
+    await page.keyboard.press(tab);
+    await page.keyboard.press('Space');
+    await expect(titles(page)).toHaveCount(6);
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('the filters, which cannot work, are hidden', async ({ page }) => {
+      await page.goto('/timeline/');
+      await expect(titles(page).first()).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Show' })).toBeHidden();
+    });
+  });
 });

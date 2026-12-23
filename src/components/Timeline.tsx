@@ -11,12 +11,16 @@ export interface Entry extends TimelineEntry {
   links?: { label: string; url: string }[];
 }
 
+/** In the order the filters are shown. */
 const BRANCH_NAMES: Record<Branch, string> = {
-  education: 'Education',
   work: 'Work',
   projects: 'Projects',
+  education: 'Education',
   community: 'Community',
 };
+
+type Filter = 'all' | Branch;
+const FILTER_NAMES: Record<Filter, string> = { all: 'All', ...BRANCH_NAMES };
 
 // Each row draws its own slice of the graph. Lines stretch with the row and curves stay a fixed
 // size near the node, so the graph cannot drift out of line with the text. Sizes are in pixels.
@@ -96,6 +100,24 @@ function EntryRow({ entry }: { entry: Entry }) {
   );
 }
 
+function Filters({ chosen, onChoose }: { chosen: Filter; onChoose: (filter: Filter) => void }) {
+  return (
+    <div role="group" aria-label="Show" className="-mr-2 mb-2 -ml-3 flex flex-wrap noscript:hidden">
+      {(Object.keys(FILTER_NAMES) as Filter[]).map((filter) => (
+        <button
+          key={filter}
+          type="button"
+          aria-pressed={filter === chosen}
+          onClick={() => onChoose(filter)}
+          className="min-h-11 min-w-11 cursor-pointer px-2 text-left text-sm text-muted underline-offset-8 first:pl-3 aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-2"
+        >
+          {FILTER_NAMES[filter]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Timeline({ entries, buildMonth }: { entries: Entry[]; buildMonth: string }) {
   // The page is built with the build month, then corrected to the visitor's month.
   const [now, setNow] = useState(buildMonth);
@@ -104,7 +126,27 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
     setNow(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
   }, []);
 
-  // Opens the entry named in the address. Runs again when the month changes, as that can add entries.
+  const [filter, setFilter] = useState<Filter>('all');
+  useEffect(() => {
+    const filterFromAddress = () => {
+      const branch = new URLSearchParams(location.search).get('branch') ?? '';
+      // An entry named in the address must be shown, so a filter that would hide it gives way.
+      const named = entries.find((entry) => entry.id === location.hash.slice(1));
+      const usable = Object.hasOwn(BRANCH_NAMES, branch) && (!named || named.branch === branch);
+      setFilter(usable ? (branch as Branch) : 'all');
+    };
+    filterFromAddress();
+    window.addEventListener('popstate', filterFromAddress);
+    return () => window.removeEventListener('popstate', filterFromAddress);
+  }, [entries]);
+  const chooseFilter = (chosen: Filter) => {
+    setFilter(chosen);
+    // Replaced, not added, so Back still leaves the page in one step.
+    history.replaceState(null, '', chosen === 'all' ? location.pathname : `?branch=${chosen}`);
+  };
+
+  // Opens the entry named in the address. Runs again when the month or filter changes,
+  // as either can add entries.
   useEffect(() => {
     const openFromAddress = () => {
       const row = document.getElementById(location.hash.slice(1));
@@ -114,50 +156,54 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
     openFromAddress();
     window.addEventListener('hashchange', openFromAddress);
     return () => window.removeEventListener('hashchange', openFromAddress);
-  }, [now]);
+  }, [now, filter]);
 
-  const { rows, lanes } = layoutTimeline(entries, now);
+  const shown = entries.filter((entry) => filter === 'all' || entry.branch === filter);
+  const { rows, lanes } = layoutTimeline(shown, now);
   const graphWidth = laneX(Math.max(0, ...lanes.map((lane) => lane.position))) + 8;
 
   return (
-    // Safari's screen reader needs the role, because the list has no visible numbers.
-    <ol role="list">
-      {rows.map((row, index) => {
-        const isNow = row.kind === 'now';
-        const nodeX = isNow
-          ? MAIN_X
-          : laneX(lanes.find((lane) => lane.id === row.entry.id)?.position ?? 0);
-        return (
-          <li
-            key={isNow ? 'now' : row.entry.id}
-            id={isNow ? undefined : row.entry.id}
-            aria-hidden={isNow || undefined}
-            className={`relative ${isNow ? 'h-5' : 'min-h-32 pb-2'}`}
-            style={{ paddingLeft: graphWidth + 8 }}
-          >
-            {/* Lines still running fade out at the top, to show that they carry on. */}
-            <svg
-              aria-hidden="true"
-              className={`absolute top-0 left-0 h-full ${isNow ? 'mask-t-from-0%' : ''}`}
-              width={graphWidth}
+    <>
+      <Filters chosen={filter} onChoose={chooseFilter} />
+      {/* Safari's screen reader needs the role, because the list has no visible numbers. */}
+      <ol role="list">
+        {rows.map((row, index) => {
+          const isNow = row.kind === 'now';
+          const nodeX = isNow
+            ? MAIN_X
+            : laneX(lanes.find((lane) => lane.id === row.entry.id)?.position ?? 0);
+          return (
+            <li
+              key={isNow ? 'now' : row.entry.id}
+              id={isNow ? undefined : row.entry.id}
+              aria-hidden={isNow || undefined}
+              className={`relative ${isNow ? 'h-5' : 'min-h-32 pb-2'}`}
+              style={{ paddingLeft: graphWidth + 8 }}
             >
-              <line x1={MAIN_X} x2={MAIN_X} y1={0} y2="100%" stroke={colour('education')} strokeWidth={3} />
-              {lanes
-                .filter((lane) => lane.top <= index && index <= lane.bottom)
-                .map((lane) => (
-                  <LaneSlice key={lane.id} lane={lane} row={index} />
-                ))}
-              {!isNow && <circle cx={nodeX} cy={NODE_Y} r={6} fill={colour(row.entry.branch)} />}
-            </svg>
-            {!isNow && (
-              <>
-                <p className="h-7 pt-1 text-sm font-bold">{row.year}</p>
-                <EntryRow entry={row.entry} />
-              </>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+              {/* Lines still running fade out at the top, to show that they carry on. */}
+              <svg
+                aria-hidden="true"
+                className={`absolute top-0 left-0 h-full ${isNow ? 'mask-t-from-0%' : ''}`}
+                width={graphWidth}
+              >
+                <line x1={MAIN_X} x2={MAIN_X} y1={0} y2="100%" stroke={colour('education')} strokeWidth={3} />
+                {lanes
+                  .filter((lane) => lane.top <= index && index <= lane.bottom)
+                  .map((lane) => (
+                    <LaneSlice key={lane.id} lane={lane} row={index} />
+                  ))}
+                {!isNow && <circle cx={nodeX} cy={NODE_Y} r={6} fill={colour(row.entry.branch)} />}
+              </svg>
+              {!isNow && (
+                <>
+                  <p className="h-7 pt-1 text-sm font-bold">{row.year}</p>
+                  <EntryRow entry={row.entry} />
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
