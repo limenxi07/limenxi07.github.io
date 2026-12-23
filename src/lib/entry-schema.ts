@@ -6,7 +6,7 @@ export const entrySchema = z
   .strictObject({
     title: z.string().min(1),
     organisation: z.string().min(1),
-    branch: z.enum(['school', 'work', 'projects', 'community']),
+    branch: z.enum(['education', 'work', 'projects', 'community']),
     role: z.string().optional(),
     start: month,
     /** Leave out while ongoing. */

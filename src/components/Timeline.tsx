@@ -7,7 +7,7 @@ export interface Entry extends TimelineEntry {
 }
 
 const BRANCH_NAMES: Record<Branch, string> = {
-  school: 'School',
+  education: 'Education',
   work: 'Work',
   projects: 'Projects',
   community: 'Community',
@@ -62,16 +62,17 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
         return (
           <li
             key={isNow ? 'now' : row.entry.id}
+            aria-hidden={isNow || undefined}
             className={`relative ${isNow ? 'h-11' : 'min-h-32 pb-2'}`}
             style={{ paddingLeft: graphWidth + 8 }}
           >
-            {/* Lines still running fade out at Now, to show that they carry on. */}
+            {/* Lines still running fade out at the top, to show that they carry on. */}
             <svg
               aria-hidden="true"
               className={`absolute top-0 left-0 h-full ${isNow ? 'mask-t-from-0%' : ''}`}
               width={graphWidth}
             >
-              <line x1={MAIN_X} x2={MAIN_X} y1={0} y2="100%" stroke={colour('school')} strokeWidth={3} />
+              <line x1={MAIN_X} x2={MAIN_X} y1={0} y2="100%" stroke={colour('education')} strokeWidth={3} />
               {lanes
                 .filter((lane) => lane.top <= index && index <= lane.bottom)
                 .map((lane) => (
@@ -79,9 +80,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
                 ))}
               {!isNow && <circle cx={nodeX} cy={NODE_Y} r={6} fill={colour(row.entry.branch)} />}
             </svg>
-            {isNow ? (
-              <p className="pt-2.5 text-sm font-bold">Now</p>
-            ) : (
+            {!isNow && (
               <>
                 <p className="h-7 pt-1 text-sm font-bold">{row.year}</p>
                 <h2 className="leading-6 font-semibold">{row.entry.title}</h2>

@@ -1,4 +1,4 @@
-export type Branch = 'school' | 'work' | 'projects' | 'community';
+export type Branch = 'education' | 'work' | 'projects' | 'community';
 
 export interface TimelineEntry {
   id: string;
@@ -52,7 +52,7 @@ export function layoutTimeline<E extends TimelineEntry>(entries: E[], now: strin
   // Oldest first, so each lane takes whatever the earlier ones have left free.
   for (let bottom = rows.length - 1; bottom >= 0; bottom--) {
     const row = rows[bottom];
-    if (row.kind === 'now' || row.entry.branch === 'school') continue;
+    if (row.kind === 'now' || row.entry.branch === 'education') continue;
     const { id, branch, end = ONGOING } = row.entry;
 
     const merges = end < now;

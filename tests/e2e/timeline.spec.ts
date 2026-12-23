@@ -11,6 +11,8 @@ test('every entry so far is listed, nothing is cut off, and rows are evenly spac
     heights: [...document.querySelectorAll('li:has(h2)')].map((li) => li.getBoundingClientRect().height),
   }));
   expect(overflow).toBe(0);
+  // The fading row at the top is hidden from screen readers.
+  await expect(page.getByRole('listitem')).toHaveCount(20);
   expect(new Set(heights).size).toBe(1);
 });
 
@@ -25,7 +27,7 @@ test('an entry appears once it starts, using the visitor\'s date', async ({ page
   await expect(page.getByText('LMU Munich')).toHaveCount(0);
   await page.clock.setFixedTime(new Date('2027-03-01T12:00:00'));
   await page.reload();
-  await expect(page.getByRole('listitem').nth(1)).toContainText('LMU Munich');
+  await expect(page.getByRole('listitem').first()).toContainText('LMU Munich');
 });
 
 test.describe('without JavaScript', () => {

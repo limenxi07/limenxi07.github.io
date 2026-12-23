@@ -36,8 +36,8 @@ const lanes = (entries: TimelineEntry[], now: string) =>
     layoutTimeline(entries, now).lanes.map((l) => [l.id, { position: l.position, top: l.top, bottom: l.bottom, merges: l.merges }]),
   );
 
-test('school entries are on the main line and get no lane', () => {
-  expect(lanes([entry('term', '2026-01', '2026-05', 'school')], '2026-06')).toEqual({});
+test('education entries are on the main line and get no lane', () => {
+  expect(lanes([entry('term', '2026-01', '2026-05', 'education')], '2026-06')).toEqual({});
 });
 
 test('a one-month entry forks and merges at its own row', () => {
@@ -47,8 +47,8 @@ test('a one-month entry forks and merges at its own row', () => {
 
 test('a lane passes every entry that started in or before its end month, then merges', () => {
   const entries = [
-    entry('after', '2026-06', '2026-06', 'school'),
-    entry('same-month', '2026-05', '2026-05', 'school'),
+    entry('after', '2026-06', '2026-06', 'education'),
+    entry('same-month', '2026-05', '2026-05', 'education'),
     entry('long', '2026-01', '2026-05'),
   ];
   expect(lanes(entries, '2026-08').long).toEqual({ position: 1, top: 2, bottom: 3, merges: true });
