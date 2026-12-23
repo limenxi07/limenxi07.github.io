@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-test('every entry is listed, nothing is cut off, and rows are evenly spaced', async ({ page }) => {
+// A fixed date, so the tests do not change as entries start and end.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-24T12:00:00')));
+
+test('every entry so far is listed, nothing is cut off, and rows are evenly spaced', async ({ page }) => {
   await page.goto('/timeline/');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(21);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(20);
   const { overflow, heights } = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     heights: [...document.querySelectorAll('li:has(h2)')].map((li) => li.getBoundingClientRect().height),
@@ -17,25 +20,27 @@ test('Tote Board shows only title, organisation and dates', async ({ page }) => 
   await expect(entry).toHaveText(/^(2026)?Software Engineering InternTote BoardWork · Dec 2026 – Mar 2027$/);
 });
 
-test('Now follows the visitor\'s date, not the build date', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2027-04-15T12:00:00'));
+test('an entry appears once it starts, using the visitor\'s date', async ({ page }) => {
   await page.goto('/timeline/');
-  await expect(page.getByRole('listitem').first()).toHaveText('Now');
+  await expect(page.getByText('LMU Munich')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2027-03-01T12:00:00'));
+  await page.reload();
+  await expect(page.getByRole('listitem').nth(1)).toContainText('LMU Munich');
 });
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('every entry is still listed', async ({ page }) => {
     await page.goto('/timeline/');
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(21);
+    // Uses the build date, so later builds may list more.
+    expect(await page.getByRole('heading', { level: 2 }).count()).toBeGreaterThanOrEqual(20);
   });
 });
 
 test('graph lines are drawn in a different colour for each branch', async ({ page }) => {
   await page.goto('/timeline/');
-  const strokes = await page
+  const colours = await page
     .locator('li svg circle')
-    .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).stroke))]);
-  expect(strokes).toHaveLength(4);
-  expect(strokes).not.toContain('none');
+    .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).fill))]);
+  expect(colours).toHaveLength(4);
 });

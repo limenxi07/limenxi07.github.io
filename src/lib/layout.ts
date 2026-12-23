@@ -12,7 +12,7 @@ export interface TimelineEntry {
 
 export type Row<E extends TimelineEntry> =
   | { kind: 'now' }
-  | { kind: 'entry'; entry: E; future: boolean; year?: string };
+  | { kind: 'entry'; entry: E; year?: string };
 
 /** One off-main-line entry. Rows count from the top, including the Now row. */
 export interface Lane {
@@ -24,8 +24,8 @@ export interface Lane {
   bottom: number;
   /** The highest row the lane reaches. */
   top: number;
-  ending: 'merge' | 'now' | 'open';
-  future: boolean;
+  /** False while the entry is still running, when the lane stops at Now. */
+  merges: boolean;
 }
 
 const ONGOING = '9999-12';
@@ -35,39 +35,33 @@ const newestFirst = (a: TimelineEntry, b: TimelineEntry) =>
   (b.end ?? ONGOING).localeCompare(a.end ?? ONGOING) ||
   a.title.localeCompare(b.title);
 
+/** Lays out every entry that has started by the given month. */
 export function layoutTimeline<E extends TimelineEntry>(entries: E[], now: string) {
-  const sorted = [...entries].sort(newestFirst);
-  const nowRow = sorted.filter((entry) => entry.start > now).length;
+  const sorted = entries.filter((entry) => entry.start <= now).sort(newestFirst);
 
-  const rows: Row<E>[] = sorted.map((entry, i) => {
-    const year = entry.start.slice(0, 4);
-    const isFirstOfYear = sorted[i - 1]?.start.slice(0, 4) !== year;
-    return { kind: 'entry', entry, future: entry.start > now, year: isFirstOfYear ? year : undefined };
-  });
-  rows.splice(nowRow, 0, { kind: 'now' });
+  const rows: Row<E>[] = [
+    { kind: 'now' },
+    ...sorted.map((entry, i): Row<E> => {
+      const year = entry.start.slice(0, 4);
+      const isFirstOfYear = sorted[i - 1]?.start.slice(0, 4) !== year;
+      return { kind: 'entry', entry, year: isFirstOfYear ? year : undefined };
+    }),
+  ];
 
   const lanes: Lane[] = [];
   // Oldest first, so each lane takes whatever the earlier ones have left free.
   for (let bottom = rows.length - 1; bottom >= 0; bottom--) {
     const row = rows[bottom];
     if (row.kind === 'now' || row.entry.branch === 'school') continue;
-    const { entry, future } = row;
+    const { id, branch, end = ONGOING } = row.entry;
 
-    let top: number;
-    let ending: Lane['ending'];
-    if (entry.end) {
-      const end = entry.end;
-      top = rows.findIndex((r) => (r.kind === 'now' ? now : r.entry.start) <= end);
-      ending = 'merge';
-    } else {
-      top = future ? 0 : nowRow;
-      ending = future ? 'open' : 'now';
-    }
+    const merges = end < now;
+    const top = merges ? rows.findIndex((r) => r.kind === 'entry' && r.entry.start <= end) : 0;
 
     const taken = new Set(lanes.filter((lane) => lane.top <= bottom).map((lane) => lane.position));
     let position = 1;
     while (taken.has(position)) position++;
-    lanes.push({ id: entry.id, branch: entry.branch, position, bottom, top, ending, future });
+    lanes.push({ id, branch, position, bottom, top, merges });
   }
 
   return { rows, lanes };

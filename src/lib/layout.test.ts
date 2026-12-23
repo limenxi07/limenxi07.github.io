@@ -18,9 +18,10 @@ test('rows run newest first, ties by end month, then title, with ongoing entries
   expect(order(entries, '2026-06')).toEqual(['NOW', 'ongoing', 'a', 'b', 'short', 'old']);
 });
 
-test('Now sits above started entries and below future ones', () => {
+test('Now is the top row, and entries that have not started are left out', () => {
   const entries = [entry('future', '2027-03', '2027-08'), entry('current', '2026-12', '2027-03')];
-  expect(order(entries, '2026-12')).toEqual(['future', 'NOW', 'current']);
+  expect(order(entries, '2026-12')).toEqual(['NOW', 'current']);
+  expect(order(entries, '2027-03')).toEqual(['NOW', 'future', 'current']);
 });
 
 test('a year label appears on the first row of each year', () => {
@@ -32,7 +33,7 @@ test('a year label appears on the first row of each year', () => {
 // Row numbers count from the top, and include the Now row.
 const lanes = (entries: TimelineEntry[], now: string) =>
   Object.fromEntries(
-    layoutTimeline(entries, now).lanes.map((l) => [l.id, { position: l.position, top: l.top, bottom: l.bottom, ending: l.ending }]),
+    layoutTimeline(entries, now).lanes.map((l) => [l.id, { position: l.position, top: l.top, bottom: l.bottom, merges: l.merges }]),
   );
 
 test('school entries are on the main line and get no lane', () => {
@@ -41,7 +42,7 @@ test('school entries are on the main line and get no lane', () => {
 
 test('a one-month entry forks and merges at its own row', () => {
   expect(lanes([entry('later', '2026-03', '2026-03'), entry('hack', '2026-01', '2026-01')], '2026-06').hack)
-    .toEqual({ position: 1, top: 2, bottom: 2, ending: 'merge' });
+    .toEqual({ position: 1, top: 2, bottom: 2, merges: true });
 });
 
 test('a lane passes every entry that started in or before its end month, then merges', () => {
@@ -50,17 +51,17 @@ test('a lane passes every entry that started in or before its end month, then me
     entry('same-month', '2026-05', '2026-05', 'school'),
     entry('long', '2026-01', '2026-05'),
   ];
-  expect(lanes(entries, '2026-08').long).toEqual({ position: 1, top: 2, bottom: 3, ending: 'merge' });
+  expect(lanes(entries, '2026-08').long).toEqual({ position: 1, top: 2, bottom: 3, merges: true });
 });
 
 test('an ongoing lane stops at Now without merging', () => {
-  const entries = [entry('future', '2027-03', '2027-08', 'school'), entry('startup', '2026-06')];
-  expect(lanes(entries, '2026-12').startup).toEqual({ position: 1, top: 1, bottom: 2, ending: 'now' });
+  expect(lanes([entry('startup', '2026-06')], '2026-12').startup).toEqual({ position: 1, top: 0, bottom: 1, merges: false });
 });
 
-test('a current entry with a planned end runs past Now', () => {
-  const entries = [entry('exchange', '2027-03', '2027-08', 'school'), entry('internship', '2026-12', '2027-03')];
-  expect(lanes(entries, '2026-12').internship).toEqual({ position: 1, top: 0, bottom: 2, ending: 'merge' });
+test('a lane with a planned end stops at Now until that month has passed', () => {
+  const entries = [entry('internship', '2026-12', '2027-03')];
+  expect(lanes(entries, '2027-03').internship).toEqual({ position: 1, top: 0, bottom: 1, merges: false });
+  expect(lanes(entries, '2027-04').internship).toEqual({ position: 1, top: 1, bottom: 1, merges: true });
 });
 
 test('two overlapping entries in one branch get separate lanes', () => {
@@ -76,9 +77,4 @@ test('a new lane takes the free position closest to the main line', () => {
   ];
   const result = lanes(entries, '2026-08');
   expect([result.first.position, result.second.position, result.third.position]).toEqual([1, 2, 1]);
-});
-
-test('a future entry off the main line has a dashed lane', () => {
-  const { lanes } = layoutTimeline([entry('next', '2027-01', '2027-02'), entry('past', '2026-01', '2026-02')], '2026-06');
-  expect(lanes.map((l) => [l.id, l.future])).toEqual([['past', false], ['next', true]]);
 });

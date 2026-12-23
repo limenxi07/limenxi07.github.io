@@ -10,7 +10,7 @@ const entries = readdirSync(dir).map((file) => {
 });
 
 test('the real entries never share a lane at the same row, and need at most 7 lanes', () => {
-  const { rows, lanes } = layoutTimeline(entries, '2026-12');
+  const { rows, lanes } = layoutTimeline(entries, '2027-12');
   for (let row = 0; row < rows.length; row++) {
     const positions = lanes.filter((l) => l.top <= row && row <= l.bottom).map((l) => l.position);
     expect(new Set(positions).size).toBe(positions.length);

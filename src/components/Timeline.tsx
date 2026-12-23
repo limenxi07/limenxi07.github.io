@@ -32,10 +32,10 @@ const curve = (fromX: number, fromY: number, toX: number, toY: number) => {
 function LaneSlice({ lane, row }: { lane: Lane; row: number }) {
   const x = laneX(lane.position);
   const forks = row === lane.bottom;
-  const merges = row === lane.top && lane.ending === 'merge';
-  const stops = row === lane.top && lane.ending === 'now';
+  const merges = row === lane.top && lane.merges;
+  const stops = row === lane.top && !lane.merges;
   return (
-    <g stroke={colour(lane.branch)} strokeWidth={2} strokeDasharray={lane.future ? '4 3' : undefined} fill="none">
+    <g stroke={colour(lane.branch)} strokeWidth={2} fill="none">
       {forks && <path d={curve(MAIN_X, FORK_Y, x, NODE_Y)} />}
       <line x1={x} x2={x} y1={merges ? MERGE_Y : stops ? NOW_Y : 0} y2={forks ? NODE_Y : '100%'} />
       {merges && <path d={curve(x, MERGE_Y, MAIN_X, 0)} />}
@@ -68,7 +68,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
             style={{ paddingLeft: graphWidth + 8 }}
           >
             <svg aria-hidden="true" className="absolute top-0 left-0 h-full" width={graphWidth}>
-              <line x1={MAIN_X} x2={MAIN_X} y1={0} y2="100%" stroke={colour('school')} strokeWidth={3} />
+              <line x1={MAIN_X} x2={MAIN_X} y1={isNow ? NOW_Y : 0} y2="100%" stroke={colour('school')} strokeWidth={3} />
               {lanes
                 .filter((lane) => lane.top <= index && index <= lane.bottom)
                 .map((lane) => (
@@ -77,14 +77,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
               {isNow ? (
                 <line x1={0} x2={graphWidth} y1={NOW_Y} y2={NOW_Y} stroke="var(--color-ink)" strokeWidth={2} />
               ) : (
-                <circle
-                  cx={nodeX}
-                  cy={NODE_Y}
-                  r={5}
-                  stroke={colour(row.entry.branch)}
-                  strokeWidth={2}
-                  fill={row.future ? 'var(--color-page)' : colour(row.entry.branch)}
-                />
+                <circle cx={nodeX} cy={NODE_Y} r={6} fill={colour(row.entry.branch)} />
               )}
             </svg>
             {isNow ? (
