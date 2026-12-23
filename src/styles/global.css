@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+
+/* Colours, fonts and spacing live here only, so the final design can be applied in one place. */
+@theme {
+  --color-page: #ffffff;
+  --color-ink: #1f2328;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+}
