@@ -217,7 +217,8 @@ test.describe('branch filters', () => {
     await page.goto('/timeline/');
     // Safari only tabs to buttons with Option held, unless its settings are changed.
     const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-    for (let i = 0; i < 3; i++) await page.keyboard.press(tab);
+    // Past the two page links, then All and Work.
+    for (let i = 0; i < 5; i++) await page.keyboard.press(tab);
     const projects = page.getByRole('button', { name: 'Projects' });
     await expect(projects).toBeFocused();
     expect(await projects.evaluate((button) => getComputedStyle(button).outlineStyle)).not.toBe('none');

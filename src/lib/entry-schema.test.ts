@@ -1,9 +1,12 @@
+import { z } from 'astro/zod';
 import { expect, test } from 'vitest';
 import { entrySchema, findPlaceholder } from './entry-schema';
 
 const valid = { title: 'Purrsuit', organisation: 'NUS Orbital', branch: 'projects', start: '2026-05', end: '2026-08' };
+// Astro supplies the real image check at build time. Here an image is any file name.
+const schema = entrySchema((() => z.string()) as never);
 const problems = (data: object) =>
-  entrySchema.safeParse(data).error?.issues.map((issue) => issue.path.join('.') || issue.message) ?? [];
+  schema.safeParse(data).error?.issues.map((issue) => issue.path.join('.') || issue.message) ?? [];
 
 test('a complete entry is accepted', () => {
   expect(problems(valid)).toEqual([]);
@@ -27,6 +30,12 @@ test('a featured entry needs a role and a summary', () => {
 test('a summary is at most 40 words', () => {
   expect(problems({ ...valid, summary: 'word '.repeat(40) })).toEqual([]);
   expect(problems({ ...valid, summary: 'word '.repeat(41) })).toEqual(['summary']);
+});
+
+test('an image needs a description', () => {
+  expect(problems({ ...valid, image: './purrsuit.png' })).toEqual(['imageDescription']);
+  expect(problems({ ...valid, image: './purrsuit.png', imageDescription: ' ' })).toEqual(['imageDescription']);
+  expect(problems({ ...valid, image: './purrsuit.png', imageDescription: 'Two cats studying' })).toEqual([]);
 });
 
 test('leftover notes are found', () => {

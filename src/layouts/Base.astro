@@ -6,6 +6,10 @@ interface Props {
 }
 
 const { title } = Astro.props;
+const pages = [
+  { label: 'Home', path: '/' },
+  { label: 'Timeline', path: '/timeline/' },
+];
 ---
 
 <!doctype html>
@@ -16,7 +20,20 @@ const { title } = Astro.props;
     <title>{title}</title>
   </head>
   <body class="bg-page font-sans text-ink">
-    <main class="mx-auto max-w-3xl px-4 py-6">
+    <nav class="mx-auto flex max-w-3xl gap-6 px-4 pt-2 text-sm">
+      {
+        pages.map(({ label, path }) => (
+          <a
+            class="min-w-11 py-3 text-muted aria-[current]:font-semibold aria-[current]:text-ink"
+            href={path}
+            aria-current={Astro.url.pathname === path ? 'page' : undefined}
+          >
+            {label}
+          </a>
+        ))
+      }
+    </nav>
+    <main class="mx-auto max-w-3xl px-4 pt-4 pb-6">
       <slot />
     </main>
   </body>

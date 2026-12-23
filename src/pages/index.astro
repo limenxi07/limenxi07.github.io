@@ -1,7 +1,56 @@
 ---
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import { formatDates } from '../lib/dates';
+import { loadEntries, loadHome } from '../lib/entries';
+
+const home = await loadHome();
+const featured = (await loadEntries())
+  .filter(({ data }) => data.featured)
+  .sort((a, b) => a.data.featured! - b.data.featured!);
 ---
 
-<Base title="Lim En Xi">
-  <h1 class="text-3xl font-bold">Lim En Xi</h1>
+<Base title={home.name}>
+  <h1 class="text-3xl font-bold">{home.name}</h1>
+  <p class="mt-2 text-lg">{home.intro}</p>
+  <ul class="mt-2 flex flex-wrap gap-x-6">
+    {
+      home.links.map(({ label, url }) => (
+        <li>
+          <a class="inline-block py-2.5 underline" href={url}>{label}</a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2 class="mt-8 text-xl font-bold">Featured work</h2>
+  <ol role="list" class="mt-4 space-y-4">
+    {
+      featured.map(({ id, data }) => (
+        <li class="relative rounded-md border border-line p-4 wrap-anywhere">
+          {data.image && (
+            <Image class="mb-4 rounded-sm" src={data.image} alt={data.imageDescription!} layout="constrained" />
+          )}
+          <h3 class="font-semibold">
+            {/* The link stretches over the whole card. */}
+            <a class="underline after:absolute after:inset-0" href={`/timeline/#${id}`}>{data.title}</a>
+          </h3>
+          <p class="text-sm">{data.role}</p>
+          <p class="text-sm text-muted">{formatDates(data.start, data.end)}</p>
+          <p class="mt-3">{data.summary}</p>
+          {!!data.tools?.length && <p class="mt-3 text-sm text-muted">Tools: {data.tools.join(', ')}</p>}
+          {!!data.links?.length && (
+            <ul class="mt-1 flex flex-wrap gap-x-4">
+              {data.links.map(({ label, url }) => (
+                <li>
+                  {/* Sits above the stretched link, so it can be clicked. */}
+                  <a class="relative z-10 inline-block py-2.5 underline" href={url}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))
+    }
+  </ol>
 </Base>

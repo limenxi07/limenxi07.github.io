@@ -1,12 +1,22 @@
-import { getCollection } from 'astro:content';
+import { getCollection, getEntry } from 'astro:content';
 import { findPlaceholder } from './entry-schema';
 
-/** Loads every entry, and stops the build if one still has drafting notes in it. */
+/** Stops the build if a file still has drafting notes in it. */
+function rejectNotes(file: string, content: string) {
+  const note = findPlaceholder(content);
+  if (note) throw new Error(`src/content/${file}.md still contains "${note}"`);
+}
+
+export async function loadHome() {
+  const { data } = (await getEntry('home', 'home'))!;
+  rejectNotes('home', JSON.stringify(data));
+  return data;
+}
+
 export async function loadEntries() {
   const entries = await getCollection('entries');
   for (const { id, data, body } of entries) {
-    const note = findPlaceholder(JSON.stringify(data) + (body ?? ''));
-    if (note) throw new Error(`src/content/entries/${id}.md still contains "${note}"`);
+    rejectNotes(`entries/${id}`, JSON.stringify(data) + (body ?? ''));
   }
   const provisional = entries.filter((entry) => entry.data.datesConfirmed === false).map((entry) => entry.id);
   if (provisional.length) console.warn(`Dates to confirm: ${provisional.join(', ')}`);
