@@ -1,8 +1,14 @@
 @import 'tailwindcss';
 
-/* Colours, fonts and spacing live here only, so the final design can be applied in one place. */
-@theme {
+/* Colours, fonts and spacing live here only, so the final design can be applied in one place.
+   `static` keeps the branch colours, which the graph refers to by building their names. */
+@theme static {
   --color-page: #ffffff;
   --color-ink: #1f2328;
+  --color-muted: #59636e;
+  --color-branch-school: #59636e;
+  --color-branch-work: #0969da;
+  --color-branch-projects: #8250df;
+  --color-branch-community: #bc4c00;
   --font-sans: ui-sans-serif, system-ui, sans-serif;
 }

@@ -1,0 +1,20 @@
+---
+import Timeline from '../components/Timeline';
+import Base from '../layouts/Base.astro';
+import { loadEntries } from '../lib/entries';
+
+const entries = (await loadEntries()).map(({ id, data }) => ({
+  id,
+  title: data.title,
+  organisation: data.organisation,
+  branch: data.branch,
+  start: data.start,
+  end: data.end,
+}));
+const buildMonth = new Date().toISOString().slice(0, 7);
+---
+
+<Base title="Timeline · Lim En Xi">
+  <h1 class="mb-4 text-3xl font-bold">Timeline</h1>
+  <Timeline client:load entries={entries} buildMonth={buildMonth} />
+</Base>
