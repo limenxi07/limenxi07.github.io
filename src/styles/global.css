@@ -13,6 +13,19 @@
   --font-sans: ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Hides the full list until the filter applies, so it does not flash up first.
+   Shows it after 3 seconds regardless, in case the scripts fail to load. */
+@media (scripting: enabled) {
+  .awaiting-filter {
+    animation: appear 0s 3s backwards;
+  }
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 /* Reflections come from Markdown, so their tags cannot carry Tailwind classes. */
 .reflection {
   overflow-wrap: anywhere;

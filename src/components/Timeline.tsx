@@ -21,6 +21,8 @@ const BRANCH_NAMES: Record<Branch, string> = {
 
 type Filter = 'all' | Branch;
 const FILTER_NAMES: Record<Filter, string> = { all: 'All', ...BRANCH_NAMES };
+/** Work, as most visitors are employers. */
+const DEFAULT_FILTER: Filter = 'work';
 
 // Each row draws its own slice of the graph. Lines stretch with the row and curves stay a fixed
 // size near the node, so the graph cannot drift out of line with the text. Sizes are in pixels.
@@ -100,7 +102,7 @@ function EntryRow({ entry }: { entry: Entry }) {
   );
 }
 
-function Filters({ chosen, onChoose }: { chosen: Filter; onChoose: (filter: Filter) => void }) {
+function Filters({ chosen, onChoose }: { chosen?: Filter; onChoose: (filter: Filter) => void }) {
   return (
     <div role="group" aria-label="Show" className="-mr-2 mb-2 -ml-3 flex flex-wrap noscript:hidden">
       {(Object.keys(FILTER_NAMES) as Filter[]).map((filter) => (
@@ -126,14 +128,15 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
     setNow(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
   }, []);
 
-  const [filter, setFilter] = useState<Filter>('all');
+  // Unset until the address is read. The page is built with every entry, for visitors without JavaScript.
+  const [filter, setFilter] = useState<Filter>();
   useEffect(() => {
     const filterFromAddress = () => {
       const branch = new URLSearchParams(location.search).get('branch') ?? '';
+      const asked = Object.hasOwn(FILTER_NAMES, branch) ? (branch as Filter) : DEFAULT_FILTER;
       // An entry named in the address must be shown, so a filter that would hide it gives way.
       const named = entries.find((entry) => entry.id === location.hash.slice(1));
-      const usable = Object.hasOwn(BRANCH_NAMES, branch) && (!named || named.branch === branch);
-      setFilter(usable ? (branch as Branch) : 'all');
+      setFilter(named && named.branch !== asked ? 'all' : asked);
     };
     filterFromAddress();
     window.addEventListener('popstate', filterFromAddress);
@@ -142,7 +145,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
   const chooseFilter = (chosen: Filter) => {
     setFilter(chosen);
     // Replaced, not added, so Back still leaves the page in one step.
-    history.replaceState(null, '', chosen === 'all' ? location.pathname : `?branch=${chosen}`);
+    history.replaceState(null, '', chosen === DEFAULT_FILTER ? location.pathname : `?branch=${chosen}`);
   };
 
   // Opens the entry named in the address. Runs again when the month or filter changes,
@@ -158,7 +161,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
     return () => window.removeEventListener('hashchange', openFromAddress);
   }, [now, filter]);
 
-  const shown = entries.filter((entry) => filter === 'all' || entry.branch === filter);
+  const shown = entries.filter((entry) => !filter || filter === 'all' || entry.branch === filter);
   const { rows, lanes } = layoutTimeline(shown, now);
   const graphWidth = laneX(Math.max(0, ...lanes.map((lane) => lane.position))) + 8;
 
@@ -166,7 +169,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
     <>
       <Filters chosen={filter} onChoose={chooseFilter} />
       {/* Safari's screen reader needs the role, because the list has no visible numbers. */}
-      <ol role="list">
+      <ol role="list" className={filter ? undefined : 'awaiting-filter'}>
         {rows.map((row, index) => {
           const isNow = row.kind === 'now';
           const nodeX = isNow
