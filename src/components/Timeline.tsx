@@ -4,6 +4,11 @@ import { layoutTimeline, type Branch, type Lane, type TimelineEntry } from '../l
 
 export interface Entry extends TimelineEntry {
   organisation: string;
+  summary?: string;
+  /** HTML made from the entry's Markdown body. */
+  reflection?: string;
+  tools?: string[];
+  links?: { label: string; url: string }[];
 }
 
 const BRANCH_NAMES: Record<Branch, string> = {
@@ -41,6 +46,56 @@ function LaneSlice({ lane, row }: { lane: Lane; row: number }) {
   );
 }
 
+function EntryRow({ entry }: { entry: Entry }) {
+  const { summary, reflection, tools, links } = entry;
+  const heading = (
+    <>
+      <h2 className="leading-6 font-semibold">{entry.title}</h2>
+      <span className="block text-sm">{entry.organisation}</span>
+      <span className="block text-sm text-muted">
+        <span style={{ color: colour(entry.branch) }}>{BRANCH_NAMES[entry.branch]}</span>
+        {' · '}
+        {formatDates(entry.start, entry.end)}
+      </span>
+    </>
+  );
+  if (!summary && !reflection && !tools?.length && !links?.length) return heading;
+
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none justify-between gap-3 outline-offset-4 [&::-webkit-details-marker]:hidden">
+        <div>{heading}</div>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="mt-1 size-4 shrink-0 text-muted group-open:rotate-180"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path d="M 3 6 L 8 11 L 13 6" />
+        </svg>
+      </summary>
+      <div className="space-y-3 pt-3 pb-6">
+        {summary && <p>{summary}</p>}
+        {reflection && <div className="reflection" dangerouslySetInnerHTML={{ __html: reflection }} />}
+        {!!tools?.length && <p className="text-sm text-muted">Tools: {tools.join(', ')}</p>}
+        {!!links?.length && (
+          <ul className="flex flex-wrap gap-x-4">
+            {links.map(({ label, url }) => (
+              <li key={url}>
+                <a className="inline-block py-2.5 underline" href={url}>
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export default function Timeline({ entries, buildMonth }: { entries: Entry[]; buildMonth: string }) {
   // The page is built with the build month, then corrected to the visitor's month.
   const [now, setNow] = useState(buildMonth);
@@ -49,11 +104,24 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
     setNow(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
   }, []);
 
+  // Opens the entry named in the address. Runs again when the month changes, as that can add entries.
+  useEffect(() => {
+    const openFromAddress = () => {
+      const row = document.getElementById(location.hash.slice(1));
+      row?.querySelector('details')?.setAttribute('open', '');
+      row?.scrollIntoView();
+    };
+    openFromAddress();
+    window.addEventListener('hashchange', openFromAddress);
+    return () => window.removeEventListener('hashchange', openFromAddress);
+  }, [now]);
+
   const { rows, lanes } = layoutTimeline(entries, now);
   const graphWidth = laneX(Math.max(0, ...lanes.map((lane) => lane.position))) + 8;
 
   return (
-    <ol>
+    // Safari's screen reader needs the role, because the list has no visible numbers.
+    <ol role="list">
       {rows.map((row, index) => {
         const isNow = row.kind === 'now';
         const nodeX = isNow
@@ -62,6 +130,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
         return (
           <li
             key={isNow ? 'now' : row.entry.id}
+            id={isNow ? undefined : row.entry.id}
             aria-hidden={isNow || undefined}
             className={`relative ${isNow ? 'h-5' : 'min-h-32 pb-2'}`}
             style={{ paddingLeft: graphWidth + 8 }}
@@ -83,13 +152,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
             {!isNow && (
               <>
                 <p className="h-7 pt-1 text-sm font-bold">{row.year}</p>
-                <h2 className="leading-6 font-semibold">{row.entry.title}</h2>
-                <p className="text-sm">{row.entry.organisation}</p>
-                <p className="text-sm text-muted">
-                  <span style={{ color: colour(row.entry.branch) }}>{BRANCH_NAMES[row.entry.branch]}</span>
-                  {' · '}
-                  {formatDates(row.entry.start, row.entry.end)}
-                </p>
+                <EntryRow entry={row.entry} />
               </>
             )}
           </li>

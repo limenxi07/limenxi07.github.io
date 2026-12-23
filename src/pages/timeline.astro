@@ -3,13 +3,17 @@ import Timeline from '../components/Timeline';
 import Base from '../layouts/Base.astro';
 import { loadEntries } from '../lib/entries';
 
-const entries = (await loadEntries()).map(({ id, data }) => ({
+const entries = (await loadEntries()).map(({ id, data, rendered }) => ({
   id,
   title: data.title,
   organisation: data.organisation,
   branch: data.branch,
   start: data.start,
   end: data.end,
+  summary: data.summary,
+  reflection: rendered?.html,
+  tools: data.tools,
+  links: data.links,
 }));
 const buildMonth = new Date().toISOString().slice(0, 7);
 ---

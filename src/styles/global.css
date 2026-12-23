@@ -12,3 +12,26 @@
   --color-branch-community: #bc4c00;
   --font-sans: ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Reflections come from Markdown, so their tags cannot carry Tailwind classes. */
+.reflection {
+  overflow-wrap: anywhere;
+
+  > * + * {
+    margin-top: --spacing(3);
+  }
+  h3 {
+    font-weight: 600;
+  }
+  ul {
+    list-style: disc;
+    padding-left: --spacing(5);
+  }
+  ol {
+    list-style: decimal;
+    padding-left: --spacing(5);
+  }
+  a {
+    text-decoration: underline;
+  }
+}
