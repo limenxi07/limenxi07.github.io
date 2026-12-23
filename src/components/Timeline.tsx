@@ -63,7 +63,7 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
           <li
             key={isNow ? 'now' : row.entry.id}
             aria-hidden={isNow || undefined}
-            className={`relative ${isNow ? 'h-11' : 'min-h-32 pb-2'}`}
+            className={`relative ${isNow ? 'h-5' : 'min-h-32 pb-2'}`}
             style={{ paddingLeft: graphWidth + 8 }}
           >
             {/* Lines still running fade out at the top, to show that they carry on. */}
