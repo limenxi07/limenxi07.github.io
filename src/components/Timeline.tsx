@@ -20,7 +20,6 @@ const LANE_GAP = 13;
 const MERGE_Y = 26;
 const NODE_Y = 40;
 const FORK_Y = 74;
-const NOW_Y = 22;
 
 const laneX = (position: number) => MAIN_X + position * LANE_GAP;
 const colour = (branch: Branch) => `var(--color-branch-${branch})`;
@@ -33,11 +32,10 @@ function LaneSlice({ lane, row }: { lane: Lane; row: number }) {
   const x = laneX(lane.position);
   const forks = row === lane.bottom;
   const merges = row === lane.top && lane.merges;
-  const stops = row === lane.top && !lane.merges;
   return (
     <g stroke={colour(lane.branch)} strokeWidth={2} fill="none">
       {forks && <path d={curve(MAIN_X, FORK_Y, x, NODE_Y)} />}
-      <line x1={x} x2={x} y1={merges ? MERGE_Y : stops ? NOW_Y : 0} y2={forks ? NODE_Y : '100%'} />
+      <line x1={x} x2={x} y1={merges ? MERGE_Y : 0} y2={forks ? NODE_Y : '100%'} />
       {merges && <path d={curve(x, MERGE_Y, MAIN_X, 0)} />}
     </g>
   );
@@ -67,18 +65,19 @@ export default function Timeline({ entries, buildMonth }: { entries: Entry[]; bu
             className={`relative ${isNow ? 'h-11' : 'min-h-32 pb-2'}`}
             style={{ paddingLeft: graphWidth + 8 }}
           >
-            <svg aria-hidden="true" className="absolute top-0 left-0 h-full" width={graphWidth}>
-              <line x1={MAIN_X} x2={MAIN_X} y1={isNow ? NOW_Y : 0} y2="100%" stroke={colour('school')} strokeWidth={3} />
+            {/* Lines still running fade out at Now, to show that they carry on. */}
+            <svg
+              aria-hidden="true"
+              className={`absolute top-0 left-0 h-full ${isNow ? 'mask-t-from-0%' : ''}`}
+              width={graphWidth}
+            >
+              <line x1={MAIN_X} x2={MAIN_X} y1={0} y2="100%" stroke={colour('school')} strokeWidth={3} />
               {lanes
                 .filter((lane) => lane.top <= index && index <= lane.bottom)
                 .map((lane) => (
                   <LaneSlice key={lane.id} lane={lane} row={index} />
                 ))}
-              {isNow ? (
-                <line x1={0} x2={graphWidth} y1={NOW_Y} y2={NOW_Y} stroke="var(--color-ink)" strokeWidth={2} />
-              ) : (
-                <circle cx={nodeX} cy={NODE_Y} r={6} fill={colour(row.entry.branch)} />
-              )}
+              {!isNow && <circle cx={nodeX} cy={NODE_Y} r={6} fill={colour(row.entry.branch)} />}
             </svg>
             {isNow ? (
               <p className="pt-2.5 text-sm font-bold">Now</p>
