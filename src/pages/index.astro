@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import Links from '../components/Links.astro';
 import Base from '../layouts/Base.astro';
 import { formatDates } from '../lib/dates';
 import { loadEntries, loadHome } from '../lib/entries';
@@ -13,15 +14,7 @@ const featured = (await loadEntries())
 <Base title={home.name}>
   <h1 class="text-3xl font-bold">{home.name}</h1>
   <p class="mt-2 text-lg">{home.intro}</p>
-  <ul class="mt-2 flex flex-wrap gap-x-6">
-    {
-      home.links.map(({ label, url }) => (
-        <li>
-          <a class="inline-block py-2.5 underline" href={url}>{label}</a>
-        </li>
-      ))
-    }
-  </ul>
+  <Links links={home.links} />
 
   <h2 class="mt-8 text-xl font-bold">Featured work</h2>
   <ol role="list" class="mt-4 space-y-4">

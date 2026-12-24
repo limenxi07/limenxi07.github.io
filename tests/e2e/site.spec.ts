@@ -73,10 +73,44 @@ test('a link on a card opens its own address, not the timeline', async ({ page }
   await expect(link).toHaveAttribute('href', 'https://purrsuit-sigma.vercel.app/');
 });
 
-test('home and the timeline link to each other', async ({ page }) => {
+test('about has at most 250 words, her languages and her links', async ({ page }) => {
+  await page.goto('/about/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('About');
+  const main = page.getByRole('main');
+  const words = (await main.innerText()).trim().split(/\s+/).length;
+  expect(words).toBeGreaterThan(50);
+  expect(words).toBeLessThanOrEqual(250);
+  await expect(main).toContainText(/native English|English.*native/);
+  await expect(main).toContainText(/C1 Mandarin|Mandarin.*C1/);
+  await expect(main).toContainText(/A1 German|German.*A1/);
+  const addresses = await main.getByRole('listitem').getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+  expect(addresses).toEqual([
+    `mailto:${field('about', 'email')}`,
+    'https://github.com/limenxi07',
+    'https://www.linkedin.com/in/limenxi7/',
+  ]);
+});
+
+test('about does not scroll sideways, and its links are big enough to tap', async ({ page }) => {
+  await page.goto('/about/');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  const links = page.getByRole('main').getByRole('listitem').getByRole('link');
+  await expect(links).toHaveCount(3);
+  for (const link of await links.all()) {
+    const { width, height } = (await link.boundingBox())!;
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('the pages link to each other', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('navigation').getByRole('link', { name: 'Timeline' }).click();
   await expect(page).toHaveURL('/timeline/');
+  await page.getByRole('navigation').getByRole('link', { name: 'About' }).click();
+  await expect(page).toHaveURL('/about/');
   await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
   await expect(page).toHaveURL('/');
 });

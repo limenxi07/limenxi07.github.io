@@ -1,0 +1,17 @@
+---
+interface Props {
+  links: { label: string; url: string }[];
+}
+
+const { links } = Astro.props;
+---
+
+<ul class="mt-2 flex flex-wrap gap-x-6">
+  {
+    links.map(({ label, url }) => (
+      <li>
+        <a class="inline-block py-2.5 underline" href={url}>{label}</a>
+      </li>
+    ))
+  }
+</ul>

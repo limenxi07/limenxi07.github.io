@@ -27,7 +27,7 @@
   }
 }
 
-/* Reflections come from Markdown, so their tags cannot carry Tailwind classes. */
+/* Reflections and the About text come from Markdown, so their tags cannot carry Tailwind classes. */
 .reflection {
   overflow-wrap: anywhere;
 

@@ -1,0 +1,17 @@
+---
+import { render } from 'astro:content';
+import Links from '../components/Links.astro';
+import Base from '../layouts/Base.astro';
+import { loadAbout, loadHome } from '../lib/entries';
+
+const home = await loadHome();
+const about = await loadAbout();
+const { Content } = await render(about);
+const { email } = about.data;
+---
+
+<Base title={`About · ${home.name}`}>
+  <h1 class="text-3xl font-bold">About</h1>
+  <div class="reflection mt-4"><Content /></div>
+  <Links links={[{ label: email, url: `mailto:${email}` }, ...home.links]} />
+</Base>

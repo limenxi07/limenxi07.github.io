@@ -13,6 +13,12 @@ export async function loadHome() {
   return data;
 }
 
+export async function loadAbout() {
+  const about = (await getEntry('about', 'about'))!;
+  rejectNotes('about', JSON.stringify(about.data) + (about.body ?? ''));
+  return about;
+}
+
 export async function loadEntries() {
   const entries = await getCollection('entries');
   for (const { id, data, body } of entries) {

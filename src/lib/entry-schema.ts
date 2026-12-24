@@ -6,6 +6,9 @@ const links = z.array(z.strictObject({ label: z.string(), url: z.url() }));
 
 export const homeSchema = z.strictObject({ name: z.string().min(1), intro: z.string().min(1), links });
 
+/** The page's text is the body of the file. */
+export const aboutSchema = z.strictObject({ email: z.email() });
+
 /** Astro passes in `image`, which checks that the file exists. */
 export const entrySchema = (image: SchemaContext['image']) =>
   z

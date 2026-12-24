@@ -1,6 +1,6 @@
 import { glob } from 'astro/loaders';
 import { defineCollection } from 'astro:content';
-import { entrySchema, homeSchema } from './lib/entry-schema';
+import { aboutSchema, entrySchema, homeSchema } from './lib/entry-schema';
 
 export const collections = {
   entries: defineCollection({
@@ -10,5 +10,9 @@ export const collections = {
   home: defineCollection({
     loader: glob({ pattern: 'home.md', base: './src/content' }),
     schema: homeSchema,
+  }),
+  about: defineCollection({
+    loader: glob({ pattern: 'about.md', base: './src/content' }),
+    schema: aboutSchema,
   }),
 };
