@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import Links from '../components/Links.astro';
+import ResumeLink from '../components/ResumeLink.astro';
 import Base from '../layouts/Base.astro';
 import { formatDates } from '../lib/dates';
 import { loadEntries, loadHome } from '../lib/entries';
@@ -14,7 +15,7 @@ const featured = (await loadEntries())
 <Base title={home.name}>
   <h1 class="text-3xl font-bold">{home.name}</h1>
   <p class="mt-2 text-lg">{home.intro}</p>
-  <Links links={home.links} />
+  <Links links={home.links}><ResumeLink /></Links>
 
   <h2 class="mt-8 text-xl font-bold">Featured work</h2>
   <ol role="list" class="mt-4 space-y-4">

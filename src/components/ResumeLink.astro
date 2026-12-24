@@ -1,0 +1,45 @@
+---
+import { existsSync } from 'node:fs';
+
+// Left out until the file is added, so the link is never broken.
+const hasResume = existsSync('public/resume.pdf');
+---
+
+{
+  hasResume && (
+    <li>
+      {/* GoatCounter counts every click as `resume-total`. The script below adds `resume-visitors`. */}
+      <a
+        class="inline-block py-2.5 underline"
+        href="/resume.pdf"
+        data-goatcounter-click="resume-total"
+        data-goatcounter-no-session="1"
+      >
+        Resume
+      </a>
+      <script is:inline async data-goatcounter="https://limenxi07.goatcounter.com/count" src="https://gc.zgo.at/count.js" />
+    </li>
+  )
+}
+
+<script>
+  type Count = (event: { path: string; title: string; event: true }) => void;
+
+  // Counted once per visitor session. `goatcounter` is missing if tracking is blocked.
+  const countVisitor = () =>
+    (window as { goatcounter?: { count?: Count } }).goatcounter?.count?.({
+      path: 'resume-visitors',
+      title: 'Resume',
+      event: true,
+    });
+  for (const link of document.querySelectorAll('[data-goatcounter-click="resume-total"]')) {
+    link.addEventListener('click', countVisitor);
+    // A middle click opens the resume in a new tab. A right click does not open it, but GoatCounter would
+    // count it, so this runs first (`capture`) and stops it.
+    link.addEventListener(
+      'auxclick',
+      (event) => ((event as MouseEvent).button === 1 ? countVisitor() : event.stopImmediatePropagation()),
+      { capture: true },
+    );
+  }
+</script>

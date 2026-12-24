@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
 
 /** Reads a field from a content file, so that rewording the site does not break these tests. */
 const field = (file: string, name: string) =>
@@ -9,6 +9,9 @@ const field = (file: string, name: string) =>
 const FEATURED = ['kneedit', 'justsignup', 'purrsuit'];
 const CARD_LINK = 'a[href^="/timeline/#"]';
 
+const HAS_RESUME = existsSync('public/resume.pdf');
+const resumeLink = (page: Page) => page.getByRole('link', { name: 'Resume', exact: true });
+
 test('home does not scroll sideways', async ({ page }) => {
   await page.goto('/');
   const overflow = await page.evaluate(
@@ -17,7 +20,7 @@ test('home does not scroll sideways', async ({ page }) => {
   expect(overflow).toBe(0);
 });
 
-test('her name, intro and links are visible without scrolling, with room for the resume link', async ({ page }) => {
+test('her name, intro and links are visible without scrolling', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lim En Xi');
   await expect(page.getByText(field('home', 'intro')!)).toBeInViewport({ ratio: 1 });
@@ -25,12 +28,72 @@ test('her name, intro and links are visible without scrolling, with room for the
   const linkedin = page.getByRole('link', { name: 'LinkedIn', exact: true });
   await expect(github).toHaveAttribute('href', 'https://github.com/limenxi07');
   await expect(linkedin).toHaveAttribute('href', 'https://www.linkedin.com/in/limenxi7/');
-  for (const link of [github, linkedin]) {
-    const box = (await link.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    // Leaves space for one more row of links.
-    expect(box.y + box.height + 44).toBeLessThanOrEqual(page.viewportSize()!.height);
+  for (const link of [...(HAS_RESUME ? [resumeLink(page)] : []), github, linkedin]) {
+    await expect(link).toBeInViewport({ ratio: 1 });
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('home links to the resume only if the file is there', async ({ page }) => {
+  await page.goto('/');
+  await expect(resumeLink(page)).toHaveCount(HAS_RESUME ? 1 : 0);
+});
+
+test.describe('the resume link', () => {
+  test.skip(!HAS_RESUME, 'public/resume.pdf has not been added yet');
+
+  test('opens the PDF, even if tracking is blocked', async ({ page, request }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.route(/goatcounter\.com|zgo\.at/, (route) => route.abort());
+    await page.goto('/');
+    const opened = page.waitForRequest('**/resume.pdf');
+    await resumeLink(page).click();
+    await opened;
+    expect(errors).toEqual([]);
+    expect((await request.get('/resume.pdf')).headers()['content-type']).toBe('application/pdf');
+  });
+
+  /** Opens Home with a saved copy of GoatCounter's own script, and returns a function listing the events it sent. */
+  const trackEvents = async (page: Page) => {
+    const sent: URLSearchParams[] = [];
+    await page.route('https://gc.zgo.at/count.js', (route) => route.fulfill({ path: 'tests/e2e/goatcounter-count.js' }));
+    await page.exposeFunction('record', (url: string) => {
+      expect(url).toMatch('https://limenxi07.goatcounter.com/count?');
+      sent.push(new URL(url).searchParams);
+    });
+    await page.addInitScript(() => {
+      Object.assign(window, { goatcounter: { allow_local: true } });
+      navigator.sendBeacon = (url) => {
+        (window as unknown as { record(url: string): void }).record(String(url));
+        return true;
+      };
+    });
+    // An empty reply keeps the page open, so the link can be clicked again.
+    await page.route('**/resume.pdf', (route) => route.fulfill({ status: 204 }));
+    await page.goto('/', { waitUntil: 'networkidle' });
+    return (path: string) => sent.filter((data) => data.get('p') === path && data.get('e') === 'true');
+  };
+
+  test('two clicks count twice in resume-total, and once per session in resume-visitors', async ({ page }) => {
+    const events = await trackEvents(page);
+    await resumeLink(page).click();
+    await resumeLink(page).click();
+    await expect.poll(() => events('resume-total').length).toBe(2);
+    await expect.poll(() => events('resume-visitors').length).toBe(2);
+    // GoatCounter counts an event once per session, unless `ns` tells it to ignore sessions.
+    expect(events('resume-total').map((data) => data.get('ns'))).toEqual(['true', 'true']);
+    expect(events('resume-visitors').map((data) => data.get('ns'))).toEqual([null, null]);
+  });
+
+  test('a middle click counts, and a right click does not', async ({ page }) => {
+    const events = await trackEvents(page);
+    await resumeLink(page).click({ button: 'right' });
+    await resumeLink(page).click({ button: 'middle' });
+    await expect.poll(() => events('resume-visitors').length).toBeGreaterThan(0);
+    expect(events('resume-total')).toHaveLength(1);
+    expect(events('resume-visitors')).toHaveLength(1);
+  });
 });
 
 test('featured work is in order, without Tote Board until it is cleared', async ({ page }) => {

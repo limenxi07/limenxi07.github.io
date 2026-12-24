@@ -7,6 +7,7 @@ const { links } = Astro.props;
 ---
 
 <ul class="mt-2 flex flex-wrap gap-x-6">
+  <slot />
   {
     links.map(({ label, url }) => (
       <li>
