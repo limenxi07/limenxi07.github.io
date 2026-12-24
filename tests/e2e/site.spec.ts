@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Reads a field from a content file, so that rewording the site does not break these tests. */
@@ -9,7 +9,6 @@ const field = (file: string, name: string) =>
 const FEATURED = ['kneedit', 'justsignup', 'purrsuit'];
 const CARD_LINK = 'a[href^="/timeline/#"]';
 
-const HAS_RESUME = existsSync('public/resume.pdf');
 const resumeLink = (page: Page) => page.getByRole('link', { name: 'Resume', exact: true });
 
 test('home does not scroll sideways', async ({ page }) => {
@@ -28,20 +27,13 @@ test('her name, intro and links are visible without scrolling', async ({ page })
   const linkedin = page.getByRole('link', { name: 'LinkedIn', exact: true });
   await expect(github).toHaveAttribute('href', 'https://github.com/limenxi07');
   await expect(linkedin).toHaveAttribute('href', 'https://www.linkedin.com/in/limenxi7/');
-  for (const link of [...(HAS_RESUME ? [resumeLink(page)] : []), github, linkedin]) {
+  for (const link of [resumeLink(page), github, linkedin]) {
     await expect(link).toBeInViewport({ ratio: 1 });
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
 
-test('home links to the resume only if the file is there', async ({ page }) => {
-  await page.goto('/');
-  await expect(resumeLink(page)).toHaveCount(HAS_RESUME ? 1 : 0);
-});
-
 test.describe('the resume link', () => {
-  test.skip(!HAS_RESUME, 'public/resume.pdf has not been added yet');
-
   test('opens the PDF, even if tracking is blocked', async ({ page, request }) => {
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));

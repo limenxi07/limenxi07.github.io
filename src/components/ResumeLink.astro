@@ -1,26 +1,15 @@
----
-import { existsSync } from 'node:fs';
-
-// Left out until the file is added, so the link is never broken.
-const hasResume = existsSync('public/resume.pdf');
----
-
-{
-  hasResume && (
-    <li>
-      {/* GoatCounter counts every click as `resume-total`. The script below adds `resume-visitors`. */}
-      <a
-        class="inline-block py-2.5 underline"
-        href="/resume.pdf"
-        data-goatcounter-click="resume-total"
-        data-goatcounter-no-session="1"
-      >
-        Resume
-      </a>
-      <script is:inline async data-goatcounter="https://limenxi07.goatcounter.com/count" src="https://gc.zgo.at/count.js" />
-    </li>
-  )
-}
+<li>
+  {/* GoatCounter counts every click as `resume-total`. The script below adds `resume-visitors`. */}
+  <a
+    class="inline-block py-2.5 underline"
+    href="/resume.pdf"
+    data-goatcounter-click="resume-total"
+    data-goatcounter-no-session="1"
+  >
+    Resume
+  </a>
+  <script is:inline async data-goatcounter="https://limenxi07.goatcounter.com/count" src="https://gc.zgo.at/count.js"></script>
+</li>
 
 <script>
   type Count = (event: { path: string; title: string; event: true }) => void;
